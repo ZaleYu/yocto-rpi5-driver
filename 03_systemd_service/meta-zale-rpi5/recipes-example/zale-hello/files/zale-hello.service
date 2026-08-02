@@ -1,0 +1,15 @@
+[Unit]
+Description=Zale Yocto Hello Boot Validation Service
+After=local-fs.target
+ConditionFileIsExecutable=/usr/bin/zale-hello
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/zale-hello --service-start
+ExecStop=/usr/bin/zale-hello --service-stop
+RemainAfterExit=yes
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

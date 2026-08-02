@@ -1,0 +1,12 @@
+header:
+  version: 19
+  includes:
+    - 10_ci_kas_configuration/kas/kas.yml
+    - 10_ci_kas_configuration/kas/conf/ci.yml
+
+target:
+  - rpi-button-input
+  - rpi-button-overlay
+  - rpi-button-test
+  - zale-boot-validation
+  - packagegroup-zale-rpi5

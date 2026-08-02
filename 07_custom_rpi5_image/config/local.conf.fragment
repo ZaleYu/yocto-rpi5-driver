@@ -1,0 +1,25 @@
+#
+# Raspberry Pi 5 custom-product image build configuration.
+#
+
+MACHINE = "raspberrypi5"
+DISTRO ?= "poky"
+INIT_MANAGER = "systemd"
+
+LICENSE_FLAGS_ACCEPTED += "synaptics-killswitch"
+
+#
+# The package list is intentionally not configured here.
+#
+# Stage 6 used IMAGE_INSTALL:append in local.conf. Stage 7 moves the product
+# package selection into packagegroup-zale-rpi5 and zale-rpi5-image so that the
+# final image definition is version-controlled inside the custom layer.
+#
+
+#
+# RPI_EXTRA_CONFIG is consumed by meta-raspberrypi's rpi-config recipe while it
+# generates config.txt. It remains a global BSP build setting rather than an
+# image-recipe variable.
+#
+
+RPI_EXTRA_CONFIG:append = "\ndtoverlay=rpi-button"

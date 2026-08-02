@@ -1,0 +1,9 @@
+[Unit]
+Description=Collect Zale Boot Validation Failure Diagnostics
+After=zale-boot-validation.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/zale-validation/zale-boot-validation --collect-failure
+StandardOutput=journal
+StandardError=journal

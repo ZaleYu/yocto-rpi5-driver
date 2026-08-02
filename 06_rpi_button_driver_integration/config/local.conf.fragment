@@ -1,0 +1,36 @@
+#
+# Raspberry Pi 5 GPIO button Driver integration configuration.
+#
+
+MACHINE = "raspberrypi5"
+DISTRO ?= "poky"
+INIT_MANAGER = "systemd"
+
+LICENSE_FLAGS_ACCEPTED += "synaptics-killswitch"
+
+#
+# Install the generated kernel-module package and button test tools.
+#
+# The leading space is required because :append concatenates text directly.
+#
+
+IMAGE_INSTALL:append = " kernel-module-rpi-button-input rpi-button-test"
+
+#
+# Add the custom overlay binary to the Raspberry Pi FAT boot partition.
+#
+# rpi-button-overlay:do_deploy places rpi-button.dtbo in DEPLOY_DIR.
+# IMAGE_BOOT_FILES maps it into overlays/rpi-button.dtbo in the WIC boot
+# partition.
+#
+
+do_image_wic[depends] += "rpi-button-overlay:do_deploy"
+IMAGE_BOOT_FILES:append = " rpi-button.dtbo;overlays/rpi-button.dtbo"
+
+#
+# meta-raspberrypi appends RPI_EXTRA_CONFIG to the generated config.txt.
+# This causes the Raspberry Pi firmware to apply the custom overlay before
+# the Linux kernel starts.
+#
+
+RPI_EXTRA_CONFIG:append = "\ndtoverlay=rpi-button"

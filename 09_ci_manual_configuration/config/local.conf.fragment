@@ -1,0 +1,21 @@
+#
+# Raspberry Pi 5 boot-validation framework build configuration.
+#
+
+MACHINE = "raspberrypi5"
+DISTRO ?= "poky"
+INIT_MANAGER = "systemd"
+
+LICENSE_FLAGS_ACCEPTED += "synaptics-killswitch"
+
+#
+# Product packages are selected by packagegroup-zale-rpi5 and
+# zale-rpi5-image. They are intentionally not listed in local.conf.
+#
+
+#
+# RPI_EXTRA_CONFIG is consumed by meta-raspberrypi while generating the
+# firmware config.txt file, so this remains a global BSP setting.
+#
+
+RPI_EXTRA_CONFIG:append = "\ndtoverlay=rpi-button"

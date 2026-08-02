@@ -1,0 +1,12 @@
+# Raspberry Pi 5 Git-sourced kernel-module configuration.
+
+MACHINE = "raspberrypi5"
+DISTRO ?= "poky"
+INIT_MANAGER = "systemd"
+
+LICENSE_FLAGS_ACCEPTED += "synaptics-killswitch"
+
+# Install the generated module package and userspace test package.
+# The leading space is required because :append concatenates directly.
+
+IMAGE_INSTALL:append = " kernel-module-simple-misc-rw-drv simple-misc-rw-test"

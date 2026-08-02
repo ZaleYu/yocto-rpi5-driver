@@ -1,0 +1,11 @@
+header:
+  version: 19
+
+machine: raspberrypi5
+distro: poky
+
+local_conf_header:
+  10-rpi5-platform: |
+    INIT_MANAGER = "systemd"
+    LICENSE_FLAGS_ACCEPTED += "synaptics-killswitch"
+    RPI_EXTRA_CONFIG:append = "\ndtoverlay=rpi-button"

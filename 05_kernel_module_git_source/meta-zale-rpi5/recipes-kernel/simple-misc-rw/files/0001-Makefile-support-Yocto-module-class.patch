@@ -1,0 +1,71 @@
+diff --git a/Makefile b/Makefile
+index 56bd45e..206a00d 100644
+--- a/Makefile
++++ b/Makefile
+@@ -13,7 +13,8 @@
+ #
+ # The .ko file is the final kernel module file.
+ obj-m += simple_misc_rw_drv.o
+-# KDIR points to the build directory of the currently running kernel.
++
++# KERNEL_SRC points to the kernel build directory.
+ #
+ # uname -r returns the current kernel version.
+ #
+@@ -23,12 +24,13 @@ obj-m += simple_misc_rw_drv.o
+ #
+ # This directory contains the kernel build files needed to build
+ # external kernel modules.
+-KDIR := /lib/modules/$(shell uname -r)/build
+-# PWD is the current directory where this Makefile is located.
++KERNEL_SRC ?= /lib/modules/$(shell uname -r)/build
++
++# MODULE_DIR is the directory where this Makefile is located.
+ #
+ # The kernel build system needs to know where the external module
+ # source code is located.
+-PWD := $(shell pwd)
++MODULE_DIR := $(shell pwd)
+
+ # all is the default target.
+ #
+@@ -40,11 +42,11 @@ PWD := $(shell pwd)
+ all: module
+ # The module target is used to build the kernel module.
+ #
+-# $(MAKE) -C $(KDIR)
++# $(MAKE) -C $(KERNEL_SRC)
+ #
+ #      Run make inside the kernel build directory.
+ #
+-# M=$(PWD)
++# M=$(MODULE_DIR)
+ #
+ #      Tell the kernel build system:
+ #      The external module source code is in the current directory.
+@@ -54,7 +56,10 @@ all: module
+ #      Tell the kernel build system:
+ #      Build only the external module, not the whole kernel.
+ module:
+-	$(MAKE) -C $(KDIR) M=$(PWD) modules
++	$(MAKE) -C $(KERNEL_SRC) M=$(MODULE_DIR) modules
++
++modules_install:
++	$(MAKE) -C $(KERNEL_SRC) M=$(MODULE_DIR) modules_install
+ # The load target is used to insert the kernel module.
+ #
+ # After insmod succeeds, the misc driver should create:
+@@ -130,10 +135,10 @@ log:
+ #
+ # and other temporary build files.
+ clean:
+-	$(MAKE) -C $(KDIR) M=$(PWD) clean
++	$(MAKE) -C $(KERNEL_SRC) M=$(MODULE_DIR) clean
+ # .PHONY tells make that these targets are not real files.
+ #
+ # For example, even if there is a file named all, module, or load
+ # in this directory, make will still treat them as command targets.
+-.PHONY: all module load unload test log clean
++.PHONY: all module modules_install load unload test log clean
+-- 
+2.43.0

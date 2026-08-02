@@ -1,0 +1,16 @@
+[Unit]
+Description=Zale Raspberry Pi 5 Boot Validation
+After=systemd-modules-load.service rpi-button-validation.service
+Wants=rpi-button-validation.service
+OnFailure=zale-boot-validation-failure.service
+ConditionPathExists=/etc/zale-image-release
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/zale-validation/zale-boot-validation --boot
+RemainAfterExit=yes
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

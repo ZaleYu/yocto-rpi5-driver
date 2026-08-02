@@ -1,0 +1,13 @@
+header:
+  version: 19
+  includes:
+    - 10_ci_kas_configuration/kas/kas.yml
+    - 10_ci_kas_configuration/kas/conf/ci.yml
+
+target: zale-rpi5-image
+
+artifacts:
+  image: tmp/deploy/images/raspberrypi5/zale-rpi5-image-raspberrypi5*.wic.bz2
+  bmap: tmp/deploy/images/raspberrypi5/zale-rpi5-image-raspberrypi5*.wic.bmap
+  manifest: tmp/deploy/images/raspberrypi5/zale-rpi5-image-raspberrypi5*.manifest
+  overlay: tmp/deploy/images/raspberrypi5/rpi-button.dtbo

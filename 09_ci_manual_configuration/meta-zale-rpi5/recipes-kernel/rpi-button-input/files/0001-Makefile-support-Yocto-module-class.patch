@@ -1,0 +1,61 @@
+From 0000000000000000000000000000000000000001 Mon Sep 17 00:00:00 2001
+From: Zale Yu <zale@example.com>
+Date: Wed, 29 Jul 2026 16:00:00 +0800
+Subject: [PATCH 1/2] Makefile: support Yocto module class
+
+The upstream Makefile builds both the kernel module and Device Tree overlay
+against the currently running kernel. In Yocto, the module recipe must build
+only the module against KERNEL_SRC and provide a modules_install target.
+
+The overlay is built by a separate rpi-button-overlay recipe.
+
+---
+ Makefile | 22 ++++++++++++++--------
+ 1 file changed, 14 insertions(+), 8 deletions(-)
+
+--- a/Makefile
++++ b/Makefile
+@@ -26,20 +26,27 @@
+ else
+ # This part is used when you type "make" in this directory.
+ 
+-KDIR ?= /lib/modules/$(shell uname -r)/build
+-PWD  := $(shell pwd)
++KERNEL_SRC ?= /lib/modules/$(shell uname -r)/build
++MODULE_DIR := $(shell pwd)
+ 
+ DTC ?= dtc
+ 
+ OVERLAY_SRC  := rpi-button-overlay.dts
+ OVERLAY_DTBO := rpi-button.dtbo
+ 
+-.PHONY: all modules dtbo clean
++.PHONY: all modules modules_install dtbo clean
+ 
+-all: modules dtbo
++#
++# Yocto's module class invokes the default target. Build only the .ko here.
++# The Device Tree overlay is handled by a separate BitBake recipe.
++#
++all: modules
+ 
+ modules:
+-	$(MAKE) -C $(KDIR) M=$(PWD) modules
++	$(MAKE) -C $(KERNEL_SRC) M=$(MODULE_DIR) modules
++
++modules_install:
++	$(MAKE) -C $(KERNEL_SRC) M=$(MODULE_DIR) modules_install
+ 
+ dtbo: $(OVERLAY_DTBO)
+ 
+@@ -47,7 +54,7 @@
+ 	$(DTC) -@ -I dts -O dtb -o $@ $<
+ 
+ clean:
+-	$(MAKE) -C $(KDIR) M=$(PWD) clean
++	$(MAKE) -C $(KERNEL_SRC) M=$(MODULE_DIR) clean
+ 	rm -f $(OVERLAY_DTBO)
+ 
+ endif
+-- 
+2.43.0

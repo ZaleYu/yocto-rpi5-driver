@@ -1,0 +1,15 @@
+#
+# Reference-only bblayers.conf structure.
+#
+# setup-workspace.sh creates the real build configuration and adds the layers
+# with bitbake-layers add-layer. Replace all placeholders with absolute paths
+# before using this file manually.
+#
+
+BBLAYERS ?= " \
+    <YOCTO_WORKSPACE>/sources/poky/meta \
+    <YOCTO_WORKSPACE>/sources/poky/meta-poky \
+    <YOCTO_WORKSPACE>/sources/poky/meta-yocto-bsp \
+    <YOCTO_WORKSPACE>/sources/meta-raspberrypi \
+    <GIT_REPOSITORY>/02_custom_layer_hello/meta-zale-rpi5 \
+"

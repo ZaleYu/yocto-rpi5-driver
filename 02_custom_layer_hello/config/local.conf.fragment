@@ -1,0 +1,22 @@
+#
+# Raspberry Pi 5 custom-layer hello application configuration.
+#
+# setup-workspace.sh appends this fragment to the generated local.conf.
+# Shared download and sstate-cache paths are added by the script.
+#
+
+MACHINE = "raspberrypi5"
+DISTRO ?= "poky"
+
+# Raspberry Pi 5 requires firmware covered by the Synaptics license flag.
+LICENSE_FLAGS_ACCEPTED += "synaptics-killswitch"
+
+#
+# Temporarily add the custom package to the reference image.
+#
+# The leading space is required because :append concatenates text directly.
+# A later project will replace this local.conf method with a custom image
+# recipe and packagegroup.
+#
+
+IMAGE_INSTALL:append = " zale-hello"

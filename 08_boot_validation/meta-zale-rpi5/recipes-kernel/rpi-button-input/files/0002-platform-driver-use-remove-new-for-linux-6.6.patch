@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000002 Mon Sep 17 00:00:00 2001
+From: Zale Yu <zale@example.com>
+Date: Wed, 29 Jul 2026 16:00:00 +0800
+Subject: [PATCH 2/2] platform: use remove_new callback for Linux 6.6
+
+The upstream source was validated with a newer kernel where platform_driver
+.remove returns void. meta-raspberrypi Scarthgap selects the Linux 6.6 kernel
+series, where the void-return callback is named .remove_new.
+
+Keep the existing void remove function and connect it through .remove_new.
+
+---
+ rpi_button_input.c | 8 ++++----
+ 1 file changed, 4 insertions(+), 4 deletions(-)
+
+--- a/rpi_button_input.c
++++ b/rpi_button_input.c
+@@ -1,11 +1,11 @@
+ /*
+  * remove()
+  *
+- * Your Raspberry Pi kernel 6.18 uses:
++ * The Yocto Scarthgap Raspberry Pi kernel 6.6 uses:
+  *
+- *   void (*remove)(struct platform_device *)
++ *   void (*remove_new)(struct platform_device *)
+  *
+- * So this remove function must return void.
++ * This remove function therefore returns void.
+  *
+  * Because this driver uses devm_* APIs, resources are automatically released:
+  *
+@@ -40,7 +40,7 @@
+  */
+ static struct platform_driver rpi_button_driver = {
+ 	.probe = rpi_button_probe,
+-	.remove = rpi_button_remove,
++	.remove_new = rpi_button_remove,
+ 	.driver = {
+ 		.name = "rpi_button_input",
+ 		.of_match_table = rpi_button_of_match,
+-- 
+2.43.0

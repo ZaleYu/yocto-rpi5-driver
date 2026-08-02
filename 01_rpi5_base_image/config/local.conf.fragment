@@ -1,0 +1,13 @@
+#
+# Raspberry Pi 5 base-image configuration.
+#
+# setup-workspace.sh appends this fragment to the generated local.conf.
+# Shared download and sstate-cache paths are added by the script because they
+# depend on the local workspace location.
+#
+
+MACHINE = "raspberrypi5"
+DISTRO ?= "poky"
+
+# Raspberry Pi 5 requires firmware covered by the Synaptics license flag.
+LICENSE_FLAGS_ACCEPTED += "synaptics-killswitch"

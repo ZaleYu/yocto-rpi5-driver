@@ -1,0 +1,14 @@
+#
+# Reference-only bblayers.conf structure.
+#
+# setup-workspace.sh creates the real build configuration and uses
+# bitbake-layers add-layer to add meta-raspberrypi. Do not copy this file
+# directly unless the placeholders are replaced with actual absolute paths.
+#
+
+BBLAYERS ?= " \
+    <YOCTO_WORKSPACE>/sources/poky/meta \
+    <YOCTO_WORKSPACE>/sources/poky/meta-poky \
+    <YOCTO_WORKSPACE>/sources/poky/meta-yocto-bsp \
+    <YOCTO_WORKSPACE>/sources/meta-raspberrypi \
+"

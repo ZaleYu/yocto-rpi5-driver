@@ -1,0 +1,50 @@
+#!/bin/sh
+
+RESULT_FILE="/var/lib/zale-validation/boot-validation.env"
+LOG_FILE="/var/lib/zale-validation/boot-validation.log"
+DIAGNOSTICS_FILE="/var/lib/zale-validation/failure-diagnostics.txt"
+
+show_file()
+{
+    title="$1"
+    path="$2"
+
+    printf '%s\n' "${title}"
+    printf '%s\n' "$(printf '%*s' "${#title}" '' | tr ' ' '-')"
+
+    if [ -f "${path}" ]; then
+        cat "${path}"
+    else
+        printf 'Not available: %s\n' "${path}"
+    fi
+
+    printf '\n'
+}
+
+case "${1:-summary}" in
+    summary)
+        show_file "Boot validation summary" "${RESULT_FILE}"
+        ;;
+
+    log)
+        show_file "Boot validation log" "${LOG_FILE}"
+        ;;
+
+    failure)
+        show_file "Boot validation failure diagnostics" "${DIAGNOSTICS_FILE}"
+        ;;
+
+    all)
+        show_file "Boot validation summary" "${RESULT_FILE}"
+        show_file "Boot validation log" "${LOG_FILE}"
+
+        if [ -f "${DIAGNOSTICS_FILE}" ]; then
+            show_file "Boot validation failure diagnostics" "${DIAGNOSTICS_FILE}"
+        fi
+        ;;
+
+    *)
+        echo "Usage: zale-boot-validation-summary [summary|log|failure|all]" >&2
+        exit 1
+        ;;
+esac

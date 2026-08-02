@@ -1,0 +1,10 @@
+# CI-only BitBake settings appended after the project local.conf fragment.
+
+BB_NUMBER_THREADS ?= "4"
+PARALLEL_MAKE ?= "-j 4"
+
+# Stop before the runner becomes completely full and leaves unusable logs.
+BB_DISKMON_DIRS = "STOPTASKS,${TMPDIR},4G,500K STOPTASKS,${DL_DIR},2G,100K STOPTASKS,${SSTATE_DIR},2G,100K HALT,${TMPDIR},1G,100K"
+
+# CI logs are more useful when task output is emitted immediately.
+BB_LOGCONFIG = ""

@@ -1,0 +1,331 @@
+#!/bin/sh
+
+#
+# zale-boot-validation
+#
+# Purpose
+#
+# Validate the complete Stage 9 image after systemd has loaded the module and
+# the button-specific validation service has completed.
+#
+# Modes:
+#
+#   --boot             Run the normal boot checks and write PASS/FAIL results.
+#   --collect-failure  Capture systemd, journal, kernel, and Driver diagnostics.
+#
+
+set -u
+
+CONFIG_FILE="/etc/zale-validation/boot-validation.conf"
+LIBRARY_FILE="/usr/libexec/zale-validation/zale-validation-lib.sh"
+RELEASE_FILE="/etc/zale-image-release"
+DT_COMPATIBLE="/sys/firmware/devicetree/base/rpi-button/compatible"
+DRIVER_PATH="/sys/bus/platform/drivers/rpi_button_input"
+BUTTON_VALIDATOR="/usr/bin/rpi-button-validate"
+
+if [ ! -r "${CONFIG_FILE}" ]; then
+    echo "ERROR: missing ${CONFIG_FILE}" >&2
+    exit 1
+fi
+
+# shellcheck disable=SC1090
+. "${CONFIG_FILE}"
+
+if [ ! -r "${LIBRARY_FILE}" ]; then
+    echo "ERROR: missing ${LIBRARY_FILE}" >&2
+    exit 1
+fi
+
+# shellcheck disable=SC1090
+. "${LIBRARY_FILE}"
+
+read_release_value()
+{
+    key="$1"
+
+    if [ ! -r "${RELEASE_FILE}" ]; then
+        return 1
+    fi
+
+    sed -n "s/^${key}=//p" "${RELEASE_FILE}" | head -n 1
+}
+
+unit_is_ignored()
+{
+    unit_name="$1"
+
+    for ignored_unit in ${IGNORE_FAILED_UNITS}; do
+        if [ "${ignored_unit}" = "${unit_name}" ]; then
+            return 0
+        fi
+    done
+
+    return 1
+}
+
+check_image_identity()
+{
+    if [ ! -r "${RELEASE_FILE}" ]; then
+        validation_fail "Image identity file is missing: ${RELEASE_FILE}"
+        return
+    fi
+
+    DETECTED_IMAGE_NAME="$(read_release_value IMAGE_NAME || echo unknown)"
+    DETECTED_PROJECT_STAGE="$(read_release_value PROJECT_STAGE || echo unknown)"
+    DETECTED_TARGET_MACHINE="$(read_release_value TARGET_MACHINE || echo unknown)"
+
+    if [ "${DETECTED_IMAGE_NAME}" = "${EXPECTED_IMAGE_NAME}" ]; then
+        validation_pass "Image name is ${DETECTED_IMAGE_NAME}."
+    else
+        validation_fail "Expected image ${EXPECTED_IMAGE_NAME}, detected ${DETECTED_IMAGE_NAME}."
+    fi
+
+    if [ "${DETECTED_PROJECT_STAGE}" = "${EXPECTED_PROJECT_STAGE}" ]; then
+        validation_pass "Project stage is ${DETECTED_PROJECT_STAGE}."
+    else
+        validation_fail "Expected stage ${EXPECTED_PROJECT_STAGE}, detected ${DETECTED_PROJECT_STAGE}."
+    fi
+
+    if [ "${DETECTED_TARGET_MACHINE}" = "${EXPECTED_MACHINE}" ]; then
+        validation_pass "Target machine is ${DETECTED_TARGET_MACHINE}."
+    else
+        validation_fail "Expected machine ${EXPECTED_MACHINE}, detected ${DETECTED_TARGET_MACHINE}."
+    fi
+}
+
+check_systemd_pid1()
+{
+    if [ -r /proc/1/comm ] && [ "$(cat /proc/1/comm)" = "systemd" ]; then
+        validation_pass "systemd is running as PID 1."
+    else
+        validation_fail "systemd is not running as PID 1."
+    fi
+}
+
+check_root_filesystem()
+{
+    root_options="$(awk '$2 == "/" { print $4; exit }' /proc/mounts)"
+
+    case ",${root_options}," in
+        *,rw,*)
+            validation_pass "Root filesystem is mounted read-write."
+            ;;
+        *)
+            validation_fail "Root filesystem is not mounted read-write: ${root_options:-unknown}."
+            ;;
+    esac
+}
+
+check_boot_id()
+{
+    if [ -s /proc/sys/kernel/random/boot_id ]; then
+        validation_pass "Kernel boot ID is available."
+    else
+        validation_fail "Kernel boot ID is unavailable."
+    fi
+}
+
+check_required_units()
+{
+    for unit_name in ${REQUIRED_ENABLED_UNITS}; do
+        if systemctl is-enabled --quiet "${unit_name}" 2>/dev/null; then
+            validation_pass "${unit_name} is enabled."
+        else
+            validation_fail "${unit_name} is not enabled."
+        fi
+    done
+
+    for unit_name in ${REQUIRED_SUCCESS_UNITS}; do
+        unit_result="$(systemctl show "${unit_name}" -p Result --value 2>/dev/null || true)"
+        unit_active="$(systemctl show "${unit_name}" -p ActiveState --value 2>/dev/null || true)"
+
+        if [ "${unit_result}" = "success" ] && \
+                { [ "${unit_active}" = "active" ] || [ "${unit_active}" = "inactive" ]; }; then
+            validation_pass "${unit_name} completed successfully."
+        else
+            validation_fail "${unit_name} state is active=${unit_active:-unknown}, result=${unit_result:-unknown}."
+        fi
+    done
+}
+
+check_failed_units()
+{
+    failed_units="$(
+        systemctl list-units --failed --no-legend --plain 2>/dev/null |
+            awk '{ print $1 }'
+    )"
+
+    unexpected_count=0
+
+    for failed_unit in ${failed_units}; do
+        if unit_is_ignored "${failed_unit}"; then
+            validation_warn "Ignoring configured failed unit: ${failed_unit}."
+        else
+            validation_fail "Unexpected failed systemd unit: ${failed_unit}."
+            unexpected_count=$((unexpected_count + 1))
+        fi
+    done
+
+    if [ "${unexpected_count}" -eq 0 ]; then
+        validation_pass "No unexpected failed systemd units were found."
+    fi
+}
+
+check_device_tree()
+{
+    if [ -r "${DT_COMPATIBLE}" ]; then
+        compatible="$(tr -d '\000' < "${DT_COMPATIBLE}")"
+
+        if [ "${compatible}" = "${EXPECTED_COMPATIBLE}" ]; then
+            validation_pass "Device Tree compatible string is ${compatible}."
+        else
+            validation_fail "Unexpected Device Tree compatible string: ${compatible}."
+        fi
+    else
+        validation_fail "Device Tree button node is missing."
+    fi
+}
+
+check_kernel_module()
+{
+    if grep -q "^${EXPECTED_MODULE}[[:space:]]" /proc/modules; then
+        validation_pass "Kernel module ${EXPECTED_MODULE} is loaded."
+    else
+        validation_fail "Kernel module ${EXPECTED_MODULE} is not loaded."
+    fi
+
+    if command -v modinfo >/dev/null 2>&1; then
+        vermagic="$(modinfo -F vermagic "${EXPECTED_MODULE}" 2>/dev/null || true)"
+
+        case "${vermagic}" in
+            "$(uname -r)"*)
+                validation_pass "Module vermagic matches the running kernel."
+                ;;
+            *)
+                validation_warn "Module vermagic does not begin with $(uname -r): ${vermagic:-unknown}."
+                ;;
+        esac
+    else
+        validation_warn "modinfo is unavailable."
+    fi
+}
+
+check_driver_binding()
+{
+    bound_device="$(
+        find "${DRIVER_PATH}" \
+            -mindepth 1 \
+            -maxdepth 1 \
+            -type l \
+            ! -name module \
+            -print \
+            -quit 2>/dev/null || true
+    )"
+
+    if [ -n "${bound_device}" ]; then
+        validation_pass "Platform Driver has a bound device: ${bound_device}."
+    else
+        validation_fail "Platform Driver has no bound device."
+    fi
+}
+
+check_button_validator()
+{
+    if [ ! -x "${BUTTON_VALIDATOR}" ]; then
+        validation_fail "Button validator is missing: ${BUTTON_VALIDATOR}."
+        return
+    fi
+
+    validator_output="$(${BUTTON_VALIDATOR} --timeout 5 2>&1)"
+    validator_status=$?
+
+    printf '%s\n' "${validator_output}" >> "${LOG_FILE}"
+
+    if [ "${validator_status}" -eq 0 ] && \
+            printf '%s\n' "${validator_output}" | grep -Fq 'Status: PASS'; then
+        validation_pass "Button Driver non-interactive validation passed."
+    else
+        validation_fail "Button Driver non-interactive validation failed."
+    fi
+}
+
+run_boot_validation()
+{
+    validation_begin
+
+    check_image_identity
+    check_systemd_pid1
+    check_root_filesystem
+    check_boot_id
+    check_required_units
+    check_failed_units
+    check_device_tree
+    check_kernel_module
+    check_driver_binding
+    check_button_validator
+
+    validation_finish
+}
+
+collect_failure_diagnostics()
+{
+    mkdir -p "${RESULT_DIR}"
+
+    {
+        echo "Zale Boot Validation Failure Diagnostics"
+        echo "========================================"
+        echo
+        echo "Timestamp: $(validation_timestamp)"
+        echo "Boot ID: $(cat /proc/sys/kernel/random/boot_id 2>/dev/null || echo unknown)"
+        echo
+        echo "[Validation result]"
+        cat "${RESULT_FILE}" 2>/dev/null || echo "Result file unavailable."
+        echo
+        echo "[Validation log]"
+        cat "${LOG_FILE}" 2>/dev/null || echo "Validation log unavailable."
+        echo
+        echo "[Failed units]"
+        systemctl list-units --failed --no-legend --plain 2>&1 || true
+        echo
+        echo "[Boot validation service]"
+        systemctl status zale-boot-validation.service --no-pager 2>&1 || true
+        echo
+        echo "[Button validation service]"
+        systemctl status "${EXPECTED_BUTTON_SERVICE}" --no-pager 2>&1 || true
+        echo
+        echo "[Boot validation journal]"
+        journalctl -b -u zale-boot-validation.service --no-pager 2>&1 || true
+        echo
+        echo "[Button validation journal]"
+        journalctl -b -u "${EXPECTED_BUTTON_SERVICE}" --no-pager 2>&1 || true
+        echo
+        echo "[Recent kernel messages]"
+        dmesg 2>&1 | tail -n 200 || true
+        echo
+        echo "[Loaded modules]"
+        cat /proc/modules 2>&1 || true
+        echo
+        echo "[Platform Driver directory]"
+        find "${DRIVER_PATH}" -maxdepth 1 -ls 2>&1 || true
+        echo
+        echo "[Input devices]"
+        cat /proc/bus/input/devices 2>&1 || true
+    } > "${FAILURE_DIAGNOSTICS}"
+
+    echo "Failure diagnostics collected: ${FAILURE_DIAGNOSTICS}"
+}
+
+case "${1:-}" in
+    --boot)
+        run_boot_validation
+        ;;
+
+    --collect-failure)
+        collect_failure_diagnostics
+        ;;
+
+    *)
+        echo "Usage: zale-boot-validation --boot|--collect-failure" >&2
+        exit 1
+        ;;
+esac

@@ -1,0 +1,9 @@
+# Reference-only layer configuration.
+
+BBLAYERS ?= " \
+    <YOCTO_WORKSPACE>/sources/poky/meta \
+    <YOCTO_WORKSPACE>/sources/poky/meta-poky \
+    <YOCTO_WORKSPACE>/sources/poky/meta-yocto-bsp \
+    <YOCTO_WORKSPACE>/sources/meta-raspberrypi \
+    <GIT_REPOSITORY>/05_kernel_module_git_source/meta-zale-rpi5 \
+"

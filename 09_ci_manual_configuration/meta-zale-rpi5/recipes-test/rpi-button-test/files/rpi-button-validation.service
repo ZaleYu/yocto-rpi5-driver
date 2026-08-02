@@ -1,0 +1,15 @@
+[Unit]
+Description=Raspberry Pi GPIO Button Driver Boot Validation
+After=systemd-modules-load.service systemd-udev-trigger.service
+Wants=systemd-modules-load.service
+ConditionPathExists=/sys/firmware/devicetree/base/rpi-button
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/rpi-button-validate --timeout 10
+RemainAfterExit=yes
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

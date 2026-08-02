@@ -1,0 +1,19 @@
+#
+# Raspberry Pi 5 local-source kernel-module configuration.
+#
+
+MACHINE = "raspberrypi5"
+DISTRO ?= "poky"
+INIT_MANAGER = "systemd"
+
+LICENSE_FLAGS_ACCEPTED += "synaptics-killswitch"
+
+#
+# Install the dynamically generated kernel-module package and the separate
+# userspace test package into the reference image.
+#
+# The leading space is required by the :append operator.
+# A later project replaces this local.conf mechanism with a custom image.
+#
+
+IMAGE_INSTALL:append = " kernel-module-simple-misc-rw-drv simple-misc-rw-test"

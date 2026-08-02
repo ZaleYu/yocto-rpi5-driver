@@ -1,0 +1,11 @@
+#
+# Reference-only bblayers.conf structure.
+#
+
+BBLAYERS ?= " \
+    <YOCTO_WORKSPACE>/sources/poky/meta \
+    <YOCTO_WORKSPACE>/sources/poky/meta-poky \
+    <YOCTO_WORKSPACE>/sources/poky/meta-yocto-bsp \
+    <YOCTO_WORKSPACE>/sources/meta-raspberrypi \
+    <GIT_REPOSITORY>/04_kernel_module_local_source/meta-zale-rpi5 \
+"

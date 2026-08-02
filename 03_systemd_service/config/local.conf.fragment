@@ -1,0 +1,24 @@
+#
+# Raspberry Pi 5 systemd service integration configuration.
+#
+
+MACHINE = "raspberrypi5"
+DISTRO ?= "poky"
+
+LICENSE_FLAGS_ACCEPTED += "synaptics-killswitch"
+
+#
+# Select systemd as PID 1 and the device manager stack.
+#
+
+INIT_MANAGER = "systemd"
+
+#
+# Temporarily add the Stage 3 package to the reference image.
+#
+# The leading space is required because :append concatenates text directly.
+# A later project replaces this local.conf integration with a custom image
+# recipe and packagegroup.
+#
+
+IMAGE_INSTALL:append = " zale-hello"

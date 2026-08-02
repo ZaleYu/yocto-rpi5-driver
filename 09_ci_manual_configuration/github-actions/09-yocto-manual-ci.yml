@@ -1,0 +1,196 @@
+name: Yocto Manual CI
+
+on:
+  push:
+    paths:
+      - "09_ci_manual_configuration/**"
+      - ".github/workflows/09-yocto-manual-ci.yml"
+  pull_request:
+    paths:
+      - "09_ci_manual_configuration/**"
+      - ".github/workflows/09-yocto-manual-ci.yml"
+  workflow_dispatch:
+    inputs:
+      build_profile:
+        description: "Select the CI build depth"
+        required: true
+        default: "metadata"
+        type: choice
+        options:
+          - metadata
+          - components
+          - full-image
+      clean_shared_state:
+        description: "Remove project-specific build output before the self-hosted build"
+        required: true
+        default: false
+        type: boolean
+      upload_wic_image:
+        description: "Upload the compressed WIC image; may consume substantial artifact storage"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: yocto-manual-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PROJECT_PATH: 09_ci_manual_configuration
+  LANG: en_US.UTF-8
+  LC_ALL: en_US.UTF-8
+
+jobs:
+  metadata:
+    name: Metadata and static validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Show runner resources
+        run: |
+          df -h
+          free -h
+          nproc
+
+      - name: Install Yocto host dependencies
+        run: ./${PROJECT_PATH}/ci/install-host-dependencies.sh
+
+      - name: Run static project validation
+        run: ./${PROJECT_PATH}/ci/run-static-validation.sh
+
+      - name: Prepare manual Yocto workspace
+        env:
+          YOCTO_CI_WORK_ROOT: ${{ runner.temp }}/yocto-ci-work
+          YOCTO_CI_CACHE_ROOT: ${{ runner.temp }}/yocto-ci-cache
+          CI_BUILD_PROFILE: metadata
+        run: ./${PROJECT_PATH}/ci/prepare-manual-workspace.sh
+
+      - name: Parse BitBake metadata
+        env:
+          YOCTO_CI_WORK_ROOT: ${{ runner.temp }}/yocto-ci-work
+          YOCTO_CI_CACHE_ROOT: ${{ runner.temp }}/yocto-ci-cache
+        run: ./${PROJECT_PATH}/ci/run-metadata-validation.sh
+
+      - name: Collect metadata evidence
+        if: always()
+        env:
+          YOCTO_CI_WORK_ROOT: ${{ runner.temp }}/yocto-ci-work
+          YOCTO_CI_CACHE_ROOT: ${{ runner.temp }}/yocto-ci-cache
+        run: ./${PROJECT_PATH}/ci/collect-ci-evidence.sh metadata
+
+      - name: Collect failure context
+        if: failure()
+        env:
+          YOCTO_CI_WORK_ROOT: ${{ runner.temp }}/yocto-ci-work
+          YOCTO_CI_CACHE_ROOT: ${{ runner.temp }}/yocto-ci-cache
+        run: ./${PROJECT_PATH}/ci/collect-failure-context.sh metadata
+
+      - name: Upload metadata evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: yocto-metadata-evidence-${{ github.run_number }}
+          path: |
+            09_ci_manual_configuration/ci/output/
+            09_ci_manual_configuration/validation/output/
+          if-no-files-found: warn
+          retention-days: 14
+
+  self-hosted-build:
+    name: Self-hosted Yocto build
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.event.inputs.build_profile != 'metadata'
+    runs-on: [self-hosted, linux, x64, yocto]
+    timeout-minutes: 720
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Show self-hosted runner resources
+        run: |
+          df -h
+          free -h
+          nproc
+
+      - name: Verify Yocto host dependencies
+        run: ./${PROJECT_PATH}/ci/install-host-dependencies.sh --check-only
+
+      - name: Run static project validation
+        run: ./${PROJECT_PATH}/ci/run-static-validation.sh
+
+      - name: Prepare persistent manual workspace
+        env:
+          YOCTO_CI_WORK_ROOT: ${{ runner.temp }}/yocto-ci-work
+          YOCTO_CI_CACHE_ROOT: ${{ vars.YOCTO_CI_CACHE_ROOT }}
+          CI_BUILD_PROFILE: ${{ github.event.inputs.build_profile }}
+          CI_CLEAN_SHARED_STATE: ${{ github.event.inputs.clean_shared_state }}
+        run: ./${PROJECT_PATH}/ci/prepare-manual-workspace.sh
+
+      - name: Validate metadata before compilation
+        env:
+          YOCTO_CI_WORK_ROOT: ${{ runner.temp }}/yocto-ci-work
+          YOCTO_CI_CACHE_ROOT: ${{ vars.YOCTO_CI_CACHE_ROOT }}
+        run: ./${PROJECT_PATH}/ci/run-metadata-validation.sh
+
+      - name: Build selected profile
+        env:
+          YOCTO_CI_WORK_ROOT: ${{ runner.temp }}/yocto-ci-work
+          YOCTO_CI_CACHE_ROOT: ${{ vars.YOCTO_CI_CACHE_ROOT }}
+          CI_BUILD_PROFILE: ${{ github.event.inputs.build_profile }}
+        run: ./${PROJECT_PATH}/ci/run-selected-build.sh
+
+      - name: Collect build evidence
+        if: always()
+        env:
+          YOCTO_CI_WORK_ROOT: ${{ runner.temp }}/yocto-ci-work
+          YOCTO_CI_CACHE_ROOT: ${{ vars.YOCTO_CI_CACHE_ROOT }}
+        run: ./${PROJECT_PATH}/ci/collect-ci-evidence.sh ${{ github.event.inputs.build_profile }}
+
+      - name: Collect failure context
+        if: failure()
+        env:
+          YOCTO_CI_WORK_ROOT: ${{ runner.temp }}/yocto-ci-work
+          YOCTO_CI_CACHE_ROOT: ${{ vars.YOCTO_CI_CACHE_ROOT }}
+        run: ./${PROJECT_PATH}/ci/collect-failure-context.sh ${{ github.event.inputs.build_profile }}
+
+      - name: Upload build evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: yocto-${{ github.event.inputs.build_profile }}-evidence-${{ github.run_number }}
+          path: |
+            09_ci_manual_configuration/ci/output/
+            09_ci_manual_configuration/validation/output/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload compressed WIC image
+        if: >-
+          success() &&
+          github.event.inputs.build_profile == 'full-image' &&
+          github.event.inputs.upload_wic_image == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: zale-rpi5-image-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/yocto-ci-work/builds/09_ci_manual_configuration/tmp/deploy/images/raspberrypi5/zale-rpi5-image-raspberrypi5*.wic.bz2
+            ${{ runner.temp }}/yocto-ci-work/builds/09_ci_manual_configuration/tmp/deploy/images/raspberrypi5/zale-rpi5-image-raspberrypi5*.wic.bmap
+            ${{ runner.temp }}/yocto-ci-work/builds/09_ci_manual_configuration/tmp/deploy/images/raspberrypi5/zale-rpi5-image-raspberrypi5*.manifest
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3

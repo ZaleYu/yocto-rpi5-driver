@@ -1,0 +1,17 @@
+header:
+  version: 19
+
+env:
+  YOCTO_DOWNLOADS_DIR: null
+  YOCTO_SSTATE_DIR: null
+
+local_conf_header:
+  90-ci-runtime: |
+    DL_DIR = "${YOCTO_DOWNLOADS_DIR}"
+    SSTATE_DIR = "${YOCTO_SSTATE_DIR}"
+
+    BB_NUMBER_THREADS ?= "4"
+    PARALLEL_MAKE ?= "-j 4"
+
+    BB_DISKMON_DIRS = "STOPTASKS,${TMPDIR},4G,500K STOPTASKS,${DL_DIR},2G,100K STOPTASKS,${SSTATE_DIR},2G,100K HALT,${TMPDIR},1G,100K"
+    BB_LOGCONFIG = ""
